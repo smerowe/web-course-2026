@@ -1,177 +1,256 @@
-const API_URL = 'https://jsonplaceholder.typicode.com/posts';
-const POSTS_PER_PAGE = 10;
-const TOTAL_POSTS = 100;
-const SCROLL_THRESHOLD = 200;
-const DEBOUNCE_DELAY = 300;
+class PostModel {
+    constructor() {
+        this.API_URL = 'https://jsonplaceholder.typicode.com/posts';
+        this.POSTS_PER_PAGE = 10;
+        this.TOTAL_POSTS = 100;
 
-let allPosts = [];
-let loadedCount = 0;
-let isLoading = false;
-let searchQuery = '';
-let debounceTimer = null;
-
-const postsContainer = document.getElementById('postsContainer');
-const loader = document.getElementById('loader');
-const endMessage = document.getElementById('endMessage');
-const errorMessage = document.getElementById('errorMessage');
-const errorText = document.getElementById('errorText');
-const retryBtn = document.getElementById('retryBtn');
-const searchInput = document.getElementById('searchInput');
-const postCount = document.getElementById('postCount');
-
-async function fetchPosts(start, limit) {
-    const url = `${API_URL}?_start=${start}&_limit=${limit}`;
-    const response = await fetch(url);
-
-    if (!response.ok) {
-        throw new Error('Сервер вернул ошибку ' + response.status);
+        this.allPosts = [];
+        this.loadedCount = 0;
+        this.isLoading = false;
+        this.searchQuery = '';
     }
 
-    return await response.json();
-}
-
-async function loadMorePosts() {
-    if (isLoading || loadedCount >= TOTAL_POSTS) return;
-
-    isLoading = true;
-    showLoader();
-    hideError();
-
-    try {
-        const posts = await fetchPosts(loadedCount, POSTS_PER_PAGE);
-
-        if (posts.length === 0) {
-            showEndMessage();
-            return;
+    async loadMore() {
+        if (this.isLoading || this.loadedCount >= this.TOTAL_POSTS) {
+            return 'done';
         }
 
-        allPosts = allPosts.concat(posts);
-        loadedCount += posts.length;
+        this.isLoading = true;
 
-        renderPosts();
+        try {
+            const url = `${this.API_URL}?_start=${this.loadedCount}&_limit=${this.POSTS_PER_PAGE}`;
+            const response = await fetch(url);
 
-        if (loadedCount >= TOTAL_POSTS) {
-            showEndMessage();
+            if (!response.ok) {
+                throw new Error('Сервер вернул ошибку ' + response.status);
+            }
+
+            const posts = await response.json();
+
+            if (posts.length === 0) {
+                this.isLoading = false;
+                return 'empty';
+            }
+
+            this.allPosts = this.allPosts.concat(posts);
+            this.loadedCount += posts.length;
+            this.isLoading = false;
+
+            return this.loadedCount >= this.TOTAL_POSTS ? 'done' : 'success';
+        } catch (error) {
+            this.isLoading = false;
+            throw error;
         }
-    } catch (error) {
-        showError(error.message || 'Не удалось загрузить посты');
-    } finally {
-        isLoading = false;
-        hideLoader();
+    }
+
+    setSearchQuery(query) {
+        this.searchQuery = query.trim().toLowerCase();
+    }
+
+    getFilteredPosts() {
+        if (!this.searchQuery) {
+            return this.allPosts;
+        }
+        return this.allPosts.filter(post => post.title.toLowerCase().includes(this.searchQuery));
     }
 }
 
-function renderPosts() {
-    const filtered = filterPosts(allPosts, searchQuery);
-    postsContainer.innerHTML = '';
 
-    updatePostCount(filtered.length, allPosts.length);
+class PostView {
+    constructor() {
+        this.postsContainer = document.getElementById('postsContainer');
+        this.loader = document.getElementById('loader');
+        this.endMessage = document.getElementById('endMessage');
+        this.errorMessage = document.getElementById('errorMessage');
+        this.errorText = document.getElementById('errorText');
+        this.retryBtn = document.getElementById('retryBtn');
+        this.searchInput = document.getElementById('searchInput');
+        this.postCount = document.getElementById('postCount');
 
-    filtered.forEach(post => {
-        const card = createPostCard(post);
-        postsContainer.appendChild(card);
-    });
-}
+        this.debounceTimer = null;
+    }
 
-function updatePostCount(shown, total) {
-    if (searchQuery) {
-        postCount.textContent = shown + ' из ' + total + ' постов';
-    } else {
-        postCount.textContent = total + ' постов';
+    renderPosts(posts, totalLoaded, searchQuery) {
+        this.postsContainer.innerHTML = '';
+        this.updatePostCount(posts.length, totalLoaded, searchQuery);
+
+        posts.forEach(post => {
+            this.postsContainer.appendChild(this.createPostCard(post));
+        });
+    }
+
+    updatePostCount(shown, total, searchQuery) {
+        if (searchQuery) {
+            this.postCount.textContent = shown + ' из ' + total + ' постов';
+        } else {
+            this.postCount.textContent = total + ' постов';
+        }
+    }
+
+    createPostCard(post) {
+        const card = document.createElement('div');
+        card.className = 'post-card';
+
+        const header = document.createElement('div');
+        header.className = 'post-header';
+
+        const idBadge = document.createElement('span');
+        idBadge.className = 'post-id';
+        idBadge.textContent = '#' + post.id;
+
+        const author = document.createElement('span');
+        author.className = 'post-author';
+        author.innerHTML = 'Автор: <strong>user ' + post.userId + '</strong>';
+
+        header.appendChild(idBadge);
+        header.appendChild(author);
+
+        const title = document.createElement('h3');
+        title.className = 'post-title';
+        title.textContent = this.capitalizeFirst(post.title);
+
+        const body = document.createElement('p');
+        body.className = 'post-body';
+        body.textContent = this.capitalizeFirst(post.body);
+
+        card.appendChild(header);
+        card.appendChild(title);
+        card.appendChild(body);
+
+        return card;
+    }
+
+    capitalizeFirst(str) {
+        return str.charAt(0).toUpperCase() + str.slice(1);
+    }
+
+    showLoader() {
+        this.loader.classList.remove('hidden');
+    }
+
+    hideLoader() {
+        this.loader.classList.add('hidden');
+    }
+
+    showEndMessage() {
+        this.endMessage.classList.remove('hidden');
+    }
+
+    showError(message) {
+        this.errorText.textContent = message;
+        this.errorMessage.classList.remove('hidden');
+    }
+
+    hideError() {
+        this.errorMessage.classList.add('hidden');
     }
 }
 
-function createPostCard(post) {
-    const card = document.createElement('div');
-    card.className = 'post-card';
 
-    const header = document.createElement('div');
-    header.className = 'post-header';
+class PostController {
+    constructor(model, view) {
+        this.model = model;
+        this.view = view;
 
-    const idBadge = document.createElement('span');
-    idBadge.className = 'post-id';
-    idBadge.textContent = '#' + post.id;
+        this.SCROLL_THRESHOLD = 200;
+        this.DEBOUNCE_DELAY = 300;
+    }
 
-    const author = document.createElement('span');
-    author.className = 'post-author';
-    author.innerHTML = 'Автор: <strong>user ' + post.userId + '</strong>';
+    init() {
+        this.view.retryBtn.addEventListener('click', () => this.handleRetry());
+        this.view.searchInput.addEventListener('input', () => this.handleSearch());
+        window.addEventListener('scroll', () => this.handleScroll());
 
-    header.appendChild(idBadge);
-    header.appendChild(author);
+        this.loadInitial();
+    }
 
-    const title = document.createElement('h3');
-    title.className = 'post-title';
-    title.textContent = capitalizeFirst(post.title);
+    async loadInitial() {
+        this.view.showLoader();
+        try {
+            await this.model.loadMore();
+            this.view.renderPosts(
+                this.model.getFilteredPosts(),
+                this.model.loadedCount,
+                this.model.searchQuery
+            );
+        } catch (error) {
+            this.view.showError(error.message || 'Не удалось загрузить посты');
+        } finally {
+            this.view.hideLoader();
+        }
+    }
 
-    const body = document.createElement('p');
-    body.className = 'post-body';
-    body.textContent = capitalizeFirst(post.body);
+    async handleScroll() {
+        const scrollTop = window.scrollY || document.documentElement.scrollTop;
+        const scrollHeight = document.documentElement.scrollHeight;
+        const clientHeight = document.documentElement.clientHeight;
 
-    card.appendChild(header);
-    card.appendChild(title);
-    card.appendChild(body);
+        if (scrollHeight - scrollTop - clientHeight <= this.SCROLL_THRESHOLD) {
+            if (this.model.isLoading) return;
 
-    return card;
-}
+            this.view.showLoader();
+            this.view.hideError();
 
-function capitalizeFirst(str) {
-    return str.charAt(0).toUpperCase() + str.slice(1);
-}
+            try {
+                const status = await this.model.loadMore();
 
-function filterPosts(posts, query) {
-    if (!query) return posts;
-    const lower = query.toLowerCase();
-    return posts.filter(p => p.title.toLowerCase().includes(lower));
-}
+                this.view.renderPosts(
+                    this.model.getFilteredPosts(),
+                    this.model.loadedCount,
+                    this.model.searchQuery
+                );
 
-function handleScroll() {
-    const scrollTop = window.scrollY || document.documentElement.scrollTop;
-    const scrollHeight = document.documentElement.scrollHeight;
-    const clientHeight = document.documentElement.clientHeight;
+                if (status === 'done' || status === 'empty') {
+                    this.view.showEndMessage();
+                }
+            } catch (error) {
+                this.view.showError(error.message || 'Не удалось загрузить посты');
+            } finally {
+                this.view.hideLoader();
+            }
+        }
+    }
 
-    if (scrollHeight - scrollTop - clientHeight <= SCROLL_THRESHOLD) {
-        loadMorePosts();
+    handleSearch() {
+        clearTimeout(this.view.debounceTimer);
+
+        const inputLength = this.view.searchInput.value.length;
+
+        const dynamicDelay = inputLength <= 5 ? 2000 : 300;
+
+        this.view.debounceTimer = setTimeout(() => {
+            this.model.setSearchQuery(this.view.searchInput.value);
+
+            this.view.renderPosts(
+                this.model.getFilteredPosts(),
+                this.model.loadedCount,
+                this.model.searchQuery
+            );
+        }, dynamicDelay);
+    }
+
+    async handleRetry() {
+        this.view.hideError();
+        this.view.showLoader();
+
+        try {
+            await this.model.loadMore();
+            this.view.renderPosts(
+                this.model.getFilteredPosts(),
+                this.model.loadedCount,
+                this.model.searchQuery
+            );
+        } catch (error) {
+            this.view.showError(error.message || 'Не удалось загрузить посты');
+        } finally {
+            this.view.hideLoader();
+        }
     }
 }
 
-function handleSearch() {
-    clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(() => {
-        searchQuery = searchInput.value.trim();
-        renderPosts();
-    }, DEBOUNCE_DELAY);
-}
 
-function showLoader() {
-    loader.classList.remove('hidden');
-}
+const model = new PostModel();
+const view = new PostView();
+const controller = new PostController(model, view);
 
-function hideLoader() {
-    loader.classList.add('hidden');
-}
-
-function showEndMessage() {
-    endMessage.classList.remove('hidden');
-}
-
-function showError(message) {
-    errorText.textContent = message;
-    errorMessage.classList.remove('hidden');
-}
-
-function hideError() {
-    errorMessage.classList.add('hidden');
-}
-
-async function init() {
-    await loadMorePosts();
-}
-
-window.addEventListener('scroll', handleScroll);
-searchInput.addEventListener('input', handleSearch);
-retryBtn.addEventListener('click', () => {
-    hideError();
-    loadMorePosts();
-});
-
-init();
+controller.init();
