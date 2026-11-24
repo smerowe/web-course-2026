@@ -1,327 +1,177 @@
-class GameModel {
-    constructor(gridSize = 20) {
-        this.GRID_SIZE = gridSize;
-        this.MAX_WALL_BOUNCES = 3;
+const API_URL = 'https://jsonplaceholder.typicode.com/posts';
+const POSTS_PER_PAGE = 10;
+const TOTAL_POSTS = 100;
+const SCROLL_THRESHOLD = 200;
+const DEBOUNCE_DELAY = 300;
 
-        this.DIRECTION = {
-            UP:    { x:  0, y: -1 },
-            DOWN:  { x:  0, y:  1 },
-            LEFT:  { x: -1, y:  0 },
-            RIGHT: { x:  1, y:  0 }
-        };
+let allPosts = [];
+let loadedCount = 0;
+let isLoading = false;
+let searchQuery = '';
+let debounceTimer = null;
 
-        this.reset();
+const postsContainer = document.getElementById('postsContainer');
+const loader = document.getElementById('loader');
+const endMessage = document.getElementById('endMessage');
+const errorMessage = document.getElementById('errorMessage');
+const errorText = document.getElementById('errorText');
+const retryBtn = document.getElementById('retryBtn');
+const searchInput = document.getElementById('searchInput');
+const postCount = document.getElementById('postCount');
+
+async function fetchPosts(start, limit) {
+    const url = `${API_URL}?_start=${start}&_limit=${limit}`;
+    const response = await fetch(url);
+
+    if (!response.ok) {
+        throw new Error('Сервер вернул ошибку ' + response.status);
     }
 
-    reset() {
-        this.direction = this.DIRECTION.RIGHT;
-        this.nextDirection = this.DIRECTION.RIGHT;
-        this.score = 0;
-        this.wallBounces = 0;
-        this.ignoreBodyTicks = 0;
-        this.gameOver = false;
-        this.paused = false;
+    return await response.json();
+}
 
-        const cx = Math.floor(this.GRID_SIZE / 2);
-        const cy = Math.floor(this.GRID_SIZE / 2);
-        this.snake = [
-            { x: cx,     y: cy },
-            { x: cx - 1, y: cy },
-            { x: cx - 2, y: cy }
-        ];
+async function loadMorePosts() {
+    if (isLoading || loadedCount >= TOTAL_POSTS) return;
 
-        this.spawnApple();
-    }
+    isLoading = true;
+    showLoader();
+    hideError();
 
-    spawnApple() {
-        let pos;
-        do {
-            pos = {
-                x: Math.floor(Math.random() * this.GRID_SIZE),
-                y: Math.floor(Math.random() * this.GRID_SIZE)
-            };
-        } while (this.snake.some(s => s.x === pos.x && s.y === pos.y));
-        this.apple = pos;
-    }
+    try {
+        const posts = await fetchPosts(loadedCount, POSTS_PER_PAGE);
 
-    setDirection(dir) {
-        if (dir.x === -this.direction.x && dir.y === -this.direction.y) return;
-        this.nextDirection = dir;
-    }
-
-    togglePause() {
-        if (this.gameOver) return;
-        this.paused = !this.paused;
-    }
-
-    tick() {
-        if (this.gameOver || this.paused) return;
-
-        this.direction = this.nextDirection;
-
-        const newHead = {
-            x: this.snake[0].x + this.direction.x,
-            y: this.snake[0].y + this.direction.y
-        };
-
-        let bounced = false;
-
-        if (newHead.x < 0 || newHead.x >= this.GRID_SIZE ||
-            newHead.y < 0 || newHead.y >= this.GRID_SIZE) {
-
-            if (this.wallBounces < this.MAX_WALL_BOUNCES) {
-                if (newHead.x < 0)                    newHead.x = -newHead.x - 1;
-                else if (newHead.x >= this.GRID_SIZE) newHead.x = 2 * this.GRID_SIZE - newHead.x - 1;
-                if (newHead.y < 0)                    newHead.y = -newHead.y - 1;
-                else if (newHead.y >= this.GRID_SIZE) newHead.y = 2 * this.GRID_SIZE - newHead.y - 1;
-
-                this.direction = { x: -this.direction.x, y: -this.direction.y };
-                this.nextDirection = this.direction;
-
-                this.wallBounces++;
-                this.ignoreBodyTicks = this.snake.length;
-                bounced = true;
-            } else {
-                this.gameOver = true;
-                return;
-            }
+        if (posts.length === 0) {
+            showEndMessage();
+            return;
         }
 
-        if (this.ignoreBodyTicks > 0) {
-            this.ignoreBodyTicks--;
-        } else {
-            for (let i = 0; i < this.snake.length; i++) {
-                if (this.snake[i].x === newHead.x && this.snake[i].y === newHead.y) {
-                    this.gameOver = true;
-                    return;
-                }
-            }
-        }
+        allPosts = allPosts.concat(posts);
+        loadedCount += posts.length;
 
-        this.snake.unshift(newHead);
+        renderPosts();
 
-        if (newHead.x === this.apple.x && newHead.y === this.apple.y) {
-            this.score++;
-            this.spawnApple();
-        } else {
-            this.snake.pop();
+        if (loadedCount >= TOTAL_POSTS) {
+            showEndMessage();
         }
+    } catch (error) {
+        showError(error.message || 'Не удалось загрузить посты');
+    } finally {
+        isLoading = false;
+        hideLoader();
     }
 }
 
+function renderPosts() {
+    const filtered = filterPosts(allPosts, searchQuery);
+    postsContainer.innerHTML = '';
 
-class GameView {
-    constructor(canvasId, uiIds) {
-        this.canvas = document.getElementById(canvasId);
-        this.ctx = this.canvas.getContext('2d');
+    updatePostCount(filtered.length, allPosts.length);
 
-        this.scoreDisplay = document.getElementById(uiIds.score);
-        this.bestDisplay  = document.getElementById(uiIds.best);
-        this.overlay      = document.getElementById(uiIds.overlay);
-        this.overlayTitle = document.getElementById(uiIds.overlayTitle);
-        this.overlayScore = document.getElementById(uiIds.overlayScore);
-    }
+    filtered.forEach(post => {
+        const card = createPostCard(post);
+        postsContainer.appendChild(card);
+    });
+}
 
-    render(model) {
-        this.drawGrid(model);
-        this.drawApple(model);
-        this.drawSnake(model);
-
-        if (model.paused && !model.gameOver) this.drawPause();
-    }
-
-    drawGrid(model) {
-        const { ctx, canvas } = this;
-        const cell = canvas.width / model.GRID_SIZE;
-
-        ctx.fillStyle = '#1a1a2e';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
-        ctx.lineWidth = 0.5;
-        for (let i = 0; i <= model.GRID_SIZE; i++) {
-            ctx.beginPath();
-            ctx.moveTo(i * cell, 0); ctx.lineTo(i * cell, canvas.height);
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.moveTo(0, i * cell); ctx.lineTo(canvas.width, i * cell);
-            ctx.stroke();
-        }
-    }
-
-    drawSnake(model) {
-        const { ctx } = this;
-        const cell = this.canvas.width / model.GRID_SIZE;
-        const padding = 1, radius = 4;
-
-        for (let i = 0; i < model.snake.length; i++) {
-            const seg = model.snake[i];
-            const x = seg.x * cell + padding;
-            const y = seg.y * cell + padding;
-            const size = cell - padding * 2;
-
-            if (i === 0) {
-                ctx.fillStyle = '#00e676';
-                ctx.shadowColor = 'rgba(0, 230, 118, 0.5)';
-                ctx.shadowBlur = 8;
-            } else {
-                const b = 1 - (i / model.snake.length) * 0.5;
-                ctx.fillStyle = `rgba(0, ${Math.floor(200 * b)}, ${Math.floor(100 * b)}, 1)`;
-                ctx.shadowBlur = 0;
-            }
-
-            this.roundRect(x, y, size, size, radius);
-            ctx.fill();
-            ctx.shadowBlur = 0;
-        }
-
-        const head = model.snake[0];
-        const hx = head.x * cell + cell / 2;
-        const hy = head.y * cell + cell / 2;
-        ctx.fillStyle = '#1a1a2e';
-        const eyeOffset = 4, eyeSize = 3;
-
-        if (model.direction === model.DIRECTION.RIGHT || model.direction === model.DIRECTION.LEFT) {
-            const dx = model.direction === model.DIRECTION.RIGHT ? 3 : -3;
-            ctx.beginPath(); ctx.arc(hx + dx, hy - eyeOffset, eyeSize, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.arc(hx + dx, hy + eyeOffset, eyeSize, 0, Math.PI * 2); ctx.fill();
-        } else {
-            const dy = model.direction === model.DIRECTION.DOWN ? 3 : -3;
-            ctx.beginPath(); ctx.arc(hx - eyeOffset, hy + dy, eyeSize, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.arc(hx + eyeOffset, hy + dy, eyeSize, 0, Math.PI * 2); ctx.fill();
-        }
-    }
-
-    drawApple(model) {
-        if (!model.apple) return;
-        const { ctx } = this;
-        const cell = this.canvas.width / model.GRID_SIZE;
-        const x = model.apple.x * cell + cell / 2;
-        const y = model.apple.y * cell + cell / 2;
-        const r = cell / 2 - 3;
-
-        ctx.shadowColor = 'rgba(233, 69, 96, 0.6)';
-        ctx.shadowBlur = 12;
-        ctx.fillStyle = '#e94560';
-        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-        ctx.shadowBlur = 0;
-
-        ctx.fillStyle = '#4caf50';
-        ctx.beginPath();
-        ctx.ellipse(x + 2, y - r + 2, 4, 2, Math.PI / 4, 0, Math.PI * 2);
-        ctx.fill();
-    }
-
-    drawPause() {
-        const { ctx, canvas } = this;
-        ctx.fillStyle = 'rgba(10, 10, 30, 0.7)';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = '#fff';
-        ctx.font = 'bold 28px Segoe UI, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('ПАУЗА', canvas.width / 2, canvas.height / 2);
-    }
-
-    roundRect(x, y, w, h, r) {
-        const ctx = this.ctx;
-        ctx.beginPath();
-        ctx.moveTo(x + r, y);
-        ctx.lineTo(x + w - r, y);
-        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-        ctx.lineTo(x + w, y + h - r);
-        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-        ctx.lineTo(x + r, y + h);
-        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-        ctx.lineTo(x, y + r);
-        ctx.quadraticCurveTo(x, y, x + r, y);
-        ctx.closePath();
-    }
-
-    updateHud(score, best) {
-        this.scoreDisplay.textContent = score;
-        this.bestDisplay.textContent = best;
-    }
-
-    showGameOver(score) {
-        this.overlayTitle.textContent = 'Игра окончена';
-        this.overlayScore.textContent = 'Счёт: ' + score;
-        this.overlay.classList.remove('hidden');
-    }
-
-    hideOverlay() {
-        this.overlay.classList.add('hidden');
+function updatePostCount(shown, total) {
+    if (searchQuery) {
+        postCount.textContent = shown + ' из ' + total + ' постов';
+    } else {
+        postCount.textContent = total + ' постов';
     }
 }
 
+function createPostCard(post) {
+    const card = document.createElement('div');
+    card.className = 'post-card';
 
-class GameController {
-    constructor(model, view, moveInterval = 130) {
-        this.model = model;
-        this.view = view;
-        this.MOVE_INTERVAL = moveInterval;
+    const header = document.createElement('div');
+    header.className = 'post-header';
 
-        this.bestScore = 0;
-        this.lastMoveTime = 0;
-        this.animationId = null;
-    }
+    const idBadge = document.createElement('span');
+    idBadge.className = 'post-id';
+    idBadge.textContent = '#' + post.id;
 
-    start() {
-        document.addEventListener('keydown', (e) => this.handleKeyDown(e));
-        document.getElementById('restartBtn').addEventListener('click', () => this.reset());
-        this.reset();
-    }
+    const author = document.createElement('span');
+    author.className = 'post-author';
+    author.innerHTML = 'Автор: <strong>user ' + post.userId + '</strong>';
 
-    reset() {
-        if (this.animationId) cancelAnimationFrame(this.animationId);
-        this.model.reset();
-        this.lastMoveTime = 0;
-        this.view.hideOverlay();
-        this.view.updateHud(this.model.score, this.bestScore);
-        this.animationId = requestAnimationFrame((t) => this.loop(t));
-    }
+    header.appendChild(idBadge);
+    header.appendChild(author);
 
-    handleKeyDown(e) {
-        const D = this.model.DIRECTION;
-        switch (e.key) {
-            case 'ArrowUp':    e.preventDefault(); this.model.setDirection(D.UP);    break;
-            case 'ArrowDown':  e.preventDefault(); this.model.setDirection(D.DOWN);  break;
-            case 'ArrowLeft':  e.preventDefault(); this.model.setDirection(D.LEFT);  break;
-            case 'ArrowRight': e.preventDefault(); this.model.setDirection(D.RIGHT); break;
-            case ' ':          e.preventDefault(); this.model.togglePause();         break;
-        }
-    }
+    const title = document.createElement('h3');
+    title.className = 'post-title';
+    title.textContent = capitalizeFirst(post.title);
 
-    loop(currentTime) {
-        if (currentTime - this.lastMoveTime >= this.MOVE_INTERVAL) {
-            this.lastMoveTime = currentTime;
-            this.model.tick();
+    const body = document.createElement('p');
+    body.className = 'post-body';
+    body.textContent = capitalizeFirst(post.body);
 
-            if (this.model.gameOver) {
-                this.endGame();
-            } else {
-                this.view.updateHud(this.model.score, this.bestScore);
-            }
-        }
+    card.appendChild(header);
+    card.appendChild(title);
+    card.appendChild(body);
 
-        this.view.render(this.model);
-        this.animationId = requestAnimationFrame((t) => this.loop(t));
-    }
+    return card;
+}
 
-    endGame() {
-        if (this.model.score > this.bestScore) this.bestScore = this.model.score;
-        this.view.updateHud(this.model.score, this.bestScore);
-        this.view.showGameOver(this.model.score);
+function capitalizeFirst(str) {
+    return str.charAt(0).toUpperCase() + str.slice(1);
+}
+
+function filterPosts(posts, query) {
+    if (!query) return posts;
+    const lower = query.toLowerCase();
+    return posts.filter(p => p.title.toLowerCase().includes(lower));
+}
+
+function handleScroll() {
+    const scrollTop = window.scrollY || document.documentElement.scrollTop;
+    const scrollHeight = document.documentElement.scrollHeight;
+    const clientHeight = document.documentElement.clientHeight;
+
+    if (scrollHeight - scrollTop - clientHeight <= SCROLL_THRESHOLD) {
+        loadMorePosts();
     }
 }
 
+function handleSearch() {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+        searchQuery = searchInput.value.trim();
+        renderPosts();
+    }, DEBOUNCE_DELAY);
+}
 
-const model = new GameModel(20);
-const view  = new GameView('gameCanvas', {
-    score:        'scoreDisplay',
-    best:         'bestDisplay',
-    overlay:      'overlay',
-    overlayTitle: 'overlayTitle',
-    overlayScore: 'overlayScore'
+function showLoader() {
+    loader.classList.remove('hidden');
+}
+
+function hideLoader() {
+    loader.classList.add('hidden');
+}
+
+function showEndMessage() {
+    endMessage.classList.remove('hidden');
+}
+
+function showError(message) {
+    errorText.textContent = message;
+    errorMessage.classList.remove('hidden');
+}
+
+function hideError() {
+    errorMessage.classList.add('hidden');
+}
+
+async function init() {
+    await loadMorePosts();
+}
+
+window.addEventListener('scroll', handleScroll);
+searchInput.addEventListener('input', handleSearch);
+retryBtn.addEventListener('click', () => {
+    hideError();
+    loadMorePosts();
 });
-const controller = new GameController(model, view, 130);
-controller.start();
+
+init();
