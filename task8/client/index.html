@@ -1,0 +1,180 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zen-Money — Учёт финансов</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script type="module" src="js/main.js"></script>
+</head>
+<body>
+<div class="app">
+    <header class="header">
+        <div class="logo">
+            <h1>Zen-Money</h1>
+            <p>Личный финансовый учёт</p>
+        </div>
+
+        <button id="theme-toggle" class="theme-button">
+            Сменить тему
+        </button>
+    </header>
+
+    <main>
+        <section class="summary">
+            <div class="summary-card income-card">
+                <span>Доходы</span>
+                <strong id="total-income">0.00</strong>
+            </div>
+
+            <div class="summary-card expense-card">
+                <span>Расходы</span>
+                <strong id="total-expense">0.00</strong>
+            </div>
+
+            <div class="summary-card balance-card">
+                <span>Баланс</span>
+                <strong id="balance">0.00</strong>
+            </div>
+        </section>
+
+        <section class="panel">
+            <h2>Добавить операцию</h2>
+
+            <form id="transaction-form">
+                <div class="form-grid">
+                    <label>
+                        Сумма
+                        <input
+                                type="number"
+                                id="amount"
+                                min="0.01"
+                                step="0.01"
+                                required
+                                placeholder="Например, 150"
+                        >
+                    </label>
+
+                    <label>
+                        Тип операции
+                        <select id="type" required>
+                            <option value="expense">Расход</option>
+                            <option value="income">Доход</option>
+                        </select>
+                    </label>
+
+                    <label>
+                        Категория
+                        <select id="category" required>
+                            <option value="">Загрузка...</option>
+                        </select>
+                    </label>
+
+                    <label>
+                        Дата
+                        <input type="date" id="date" required>
+                    </label>
+
+                    <label class="full-width">
+                        Комментарий
+                        <input
+                                type="text"
+                                id="comment"
+                                placeholder="Необязательно"
+                        >
+                    </label>
+                </div>
+
+                <button type="submit" id="submit-button">
+                    Добавить операцию
+                </button>
+            </form>
+
+            <div id="form-message" class="message"></div>
+        </section>
+
+        <section class="panel">
+            <div class="section-heading">
+                <h2>Фильтры</h2>
+                <button type="button" id="reset-filters" class="secondary-button">
+                    Сбросить
+                </button>
+            </div>
+
+            <div class="filters">
+                <label>
+                    Тип
+                    <select id="filter-type">
+                        <option value="">Все типы</option>
+                        <option value="income">Доходы</option>
+                        <option value="expense">Расходы</option>
+                    </select>
+                </label>
+
+                <label>
+                    Категория
+                    <select id="filter-category">
+                        <option value="">Все категории</option>
+                    </select>
+                </label>
+
+                <label>
+                    С даты
+                    <input type="date" id="filter-from">
+                </label>
+
+                <label>
+                    По дату
+                    <input type="date" id="filter-to">
+                </label>
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="section-heading">
+                <h2>Операции</h2>
+                <button type="button" id="add-category-button" class="secondary-button">
+                    + Категория
+                </button>
+            </div>
+
+            <div id="transactions-list" class="transactions-list">
+                Загрузка операций...
+            </div>
+        </section>
+
+        <div id="category-modal" class="modal hidden">
+            <div class="modal-content">
+                <h2>Новая категория</h2>
+
+                <form id="category-form">
+                    <label>
+                        Название
+                        <input type="text" id="category-name" required>
+                    </label>
+
+                    <label>
+                        Тип
+                        <select id="category-type" required>
+                            <option value="expense">Расход</option>
+                            <option value="income">Доход</option>
+                        </select>
+                    </label>
+
+                    <div class="modal-actions">
+                        <button type="submit">Создать</button>
+                        <button type="button" id="close-category-modal"
+                                class="secondary-button">
+                            Отмена
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div id="app-message" class="message"></div>
+    </main>
+</div>
+</body>
+</html>
