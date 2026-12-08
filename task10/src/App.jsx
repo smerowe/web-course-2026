@@ -1,14 +1,31 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import TodoForm from './components/TodoForm';
 import TodoList from './components/TodoList';
 import Filters from './components/Filters';
 import Stats from './components/Stats';
+import SortControls from './components/SortControls';
 
 let nextId = 1;
 
 function App() {
   const [todos, setTodos] = useState([]);
   const [filter, setFilter] = useState('all');
+  const [sort, setSort] = useState('default');
+
+  useEffect(() => {
+    const saved = localStorage.getItem('todos');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      setTodos(parsed);
+      if (parsed.length > 0) {
+        nextId = Math.max(...parsed.map((t) => t.id)) + 1;
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('todos', JSON.stringify(todos));
+  }, [todos]);
 
   const addTodo = (text) => {
     setTodos((prev) => [
@@ -33,6 +50,14 @@ function App() {
     return true;
   });
 
+  const sortedTodos = [...filteredTodos].sort((a, b) => {
+    if (sort === 'alpha-asc') return a.text.localeCompare(b.text, 'ru');
+    if (sort === 'alpha-desc') return b.text.localeCompare(a.text, 'ru');
+    if (sort === 'date-new') return b.id - a.id;
+    if (sort === 'date-old') return a.id - b.id;
+    return 0;
+  });
+
   const total = todos.length;
   const active = todos.filter((t) => !t.completed).length;
   const completed = todos.filter((t) => t.completed).length;
@@ -42,8 +67,9 @@ function App() {
         <h1>Список задач</h1>
         <TodoForm onAdd={addTodo} />
         <Filters current={filter} onChange={setFilter} />
+        <SortControls current={sort} onChange={setSort} />
         <TodoList
-            items={filteredTodos}
+            items={sortedTodos}
             onToggle={toggleTodo}
             onDelete={deleteTodo}
         />
