@@ -5,23 +5,27 @@ import Filters from './components/Filters';
 import Stats from './components/Stats';
 import SortControls from './components/SortControls';
 
-let nextId = 1;
+function loadTodos() {
+  const saved = localStorage.getItem('todos');
+  if (saved) {
+    try {
+      return JSON.parse(saved);
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function getNextId(todos) {
+  if (todos.length === 0) return 1;
+  return Math.max(...todos.map((t) => t.id)) + 1;
+}
 
 function App() {
-  const [todos, setTodos] = useState([]);
+  const [todos, setTodos] = useState(loadTodos);
   const [filter, setFilter] = useState('all');
   const [sort, setSort] = useState('default');
-
-  useEffect(() => {
-    const saved = localStorage.getItem('todos');
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      setTodos(parsed);
-      if (parsed.length > 0) {
-        nextId = Math.max(...parsed.map((t) => t.id)) + 1;
-      }
-    }
-  }, []);
 
   useEffect(() => {
     localStorage.setItem('todos', JSON.stringify(todos));
@@ -30,7 +34,7 @@ function App() {
   const addTodo = (text) => {
     setTodos((prev) => [
       ...prev,
-      { id: nextId++, text, completed: false },
+      { id: getNextId(prev), text, completed: false },
     ]);
   };
 
