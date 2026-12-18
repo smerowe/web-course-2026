@@ -315,7 +315,14 @@ export default function HomePage() {
                 {transactions.map((transaction) => (
                     <article className="transaction" key={transaction.id}>
                       <div className="transaction-info">
-                        <h3>{transaction.category_name}</h3>
+                        <h3>
+                          <Link
+                              href={`/transaction/${transaction.id}`}
+                              className="edit-link"
+                          >
+                            {transaction.category_name}
+                          </Link>
+                        </h3>
 
                         <p>
                           {transaction.date}

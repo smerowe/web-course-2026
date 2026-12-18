@@ -1,36 +1,48 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+## Lab 13. Динамические маршруты и развёртывание
 
-## Getting Started
+### 1. Динамический маршрут
 
-First, run the development server:
+Для просмотра подробной информации об операции создана динамическая страница `app/transaction/[id]/TransactionDetails.js`.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+Идентификатор операции передаётся через URL. Страница получает его с помощью `useParams()` и отправляет GET-запрос к `/api/transactions/:id`. Сервер возвращает информацию об операции вместе с названием и типом категории. Полученные данные отображаются на странице.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Из списка операций можно перейти к подробностям, нажав на название категории. На странице подробностей также доступны переход на главную и редактирование операции.
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+### 2. CSR, SSR и SSG
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+**CSR (Client-Side Rendering)** — формирование и обновление интерфейса в браузере. В данном проекте данные операций загружаются с помощью `fetch`, а состояние интерфейса обновляется средствами React (`useState`, `useEffect`). Например, список операций и страница подробностей получают данные после загрузки страницы в браузере.
 
-## Learn More
+**SSR (Server-Side Rendering)** — формирование HTML на сервере при запросе пользователя. Next.js поддерживает этот подход: сервер может подготовить HTML до отправки страницы браузеру. Кроме того, обработчики API проекта выполняются на сервере, но это само по себе не означает, что все страницы проекта используют SSR.
 
-To learn more about Next.js, take a look at the following resources:
+**SSG (Static Site Generation)** — предварительное создание HTML во время сборки проекта. Такой подход подходит для страниц с содержимым, которое не зависит от постоянно меняющихся пользовательских данных. В нашем приложении список операций и их подробности загружаются динамически, поэтому основная работа с данными не реализована через SSG.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### 3. Сравнение Next.js API Routes и Express
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+В лабораторной работе 8 серверная часть была реализована с помощью Express. В лабораторной работе 12–13 аналогичная логика перенесена в Next.js Route Handlers.
 
-## Deploy on Vercel
+Общее между решениями:
+- Оба подхода обрабатывают HTTP-запросы и формируют HTTP-ответы.
+- Поддерживаются методы GET, POST, PUT и DELETE.
+- Можно выполнять проверку входных данных и обращаться к базе данных.
+- Можно возвращать данные в формате JSON.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Основные отличия:
+- В Express сервер создаётся отдельно, а маршруты подключаются к нему через `app.use()` или `router`.
+- В Next.js обработчики располагаются внутри каталога `app/api/` в файлах `route.js`.
+- Express обычно запускается как отдельный сервер, например на порту 3001.
+- Next.js API Routes работают в составе Next.js-приложения и используют тот же адрес и порт, что и страницы приложения.
+- При развёртывании Next.js приложение и его обработчики API можно публиковать как единый проект.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Таким образом, Next.js позволяет объединить клиентскую и серверную части приложения в одной структуре проекта.
+
+### 4. Развёртывание и особенности SQLite
+
+Проект подготовлен для развёртывания на платформе Vercel и связан с GitHub-репозиторием.
+
+В локальной версии используется SQLite — база данных хранится в файле `data/database.db`. При запуске на собственном компьютере данные сохраняются в этом файле.
+
+При использовании Vercel необходимо учитывать особенности serverless-среды: локальная файловая система не предназначена для постоянного хранения изменяемых данных. Файл базы данных может быть доступен для чтения, но изменения в нём не гарантируют сохранение между вызовами функций или последующими развёртываниями.
+
+Поэтому для полноценного постоянного хранения данных в опубликованном приложении рекомендуется использовать внешнюю базу данных, например PostgreSQL или Turso.
+
+**Результат проверки на Vercel:** после развёртывания необходимо проверить загрузку операций, создание, изменение и удаление записей. Фактическое поведение SQLite и сохранение данных следует указать по результатам этой проверки.

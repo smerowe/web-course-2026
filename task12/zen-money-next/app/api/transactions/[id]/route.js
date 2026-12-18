@@ -2,7 +2,50 @@
 import { NextResponse } from 'next/server';
 import db from '@/lib/db';
 
-// Обновление операции
+
+export async function GET(request, { params }) {
+    try {
+        const { id: rawId } = await params;
+        const id = Number(rawId);
+
+        if (!Number.isInteger(id) || id <= 0) {
+            return NextResponse.json(
+                { error: 'Invalid transaction id' },
+                { status: 400 }
+            );
+        }
+
+        const transaction = db.prepare(`
+            SELECT
+                transactions.*,
+                categories.name AS category_name,
+                categories.type AS type
+            FROM transactions
+            JOIN categories
+                ON transactions.category_id = categories.id
+            WHERE transactions.id = ?
+        `).get(id);
+
+        if (!transaction) {
+            return NextResponse.json(
+                { error: 'Transaction not found' },
+                { status: 404 }
+            );
+        }
+
+        return NextResponse.json(transaction);
+
+    } catch (error) {
+        console.error('Error getting transaction:', error);
+
+        return NextResponse.json(
+            { error: 'Failed to get transaction' },
+            { status: 500 }
+        );
+    }
+}
+
+
 export async function PUT(request, { params }) {
     try {
         const { id: rawId } = await params;
