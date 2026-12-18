@@ -1,0 +1,12 @@
+{
+  "name": "task14-bulls-and-cows",
+  "version": "1.0.0",
+  "description": "Лабораторная работа №14 — Тестирование (Быки и коровы)",
+  "scripts": {
+    "test": "jest",
+    "test:coverage": "jest --coverage"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0"
+  }
+}
