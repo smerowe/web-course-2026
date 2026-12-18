@@ -1,0 +1,38 @@
+<div class="container">
+  <div class="header">
+    <div class="emoji-row">🐂 🐄</div>
+    <h1>Быки и коровы</h1>
+    <p class="subtitle">Угадайте 4-значное число с неповторяющимися цифрами</p>
+  </div>
+
+  <div class="game-area">
+    <input type="text" [(ngModel)]="guessInput" maxlength="4" placeholder="— — — —"
+           autocomplete="off" (keydown)="onEnter($event)" [disabled]="isGameOver" class="guess-input">
+    <button (click)="check()" [disabled]="isGameOver" class="check-btn">Проверить</button>
+  </div>
+
+  <p *ngIf="error" class="error">{{ error }}</p>
+  <p *ngIf="message" class="message" [class.win]="win">{{ message }}</p>
+
+  <div class="stats">
+    <div class="stat-box">
+      <span class="stat-label">Попыток</span>
+      <span class="stat-value">{{ attempts }}</span>
+    </div>
+    <button (click)="newGame()" class="new-game-btn">🔄 Новая игра</button>
+  </div>
+
+  <div class="history-section">
+    <h2>История попыток</h2>
+    <ul *ngIf="history.length > 0" class="history-list">
+      <li *ngFor="let entry of history">
+        <span class="guess-value">{{ entry.guess }}</span>
+        <div class="result-badges">
+          <span class="badge badge-bulls">🐂 {{ entry.bulls }} {{ bullsWord(entry.bulls) }}</span>
+          <span class="badge badge-cows">🐄 {{ entry.cows }} {{ cowsWord(entry.cows) }}</span>
+        </div>
+      </li>
+    </ul>
+    <p *ngIf="history.length === 0" class="empty-history">Пока нет попыток</p>
+  </div>
+</div>
